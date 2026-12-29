@@ -150,20 +150,34 @@ def me(u=Depends(auth)):return u
 def queues(c):
     stations={s["id"]:s for s in allrows(c,"SELECT * FROM stations")}
     active=allrows(c,"SELECT * FROM order_items WHERE station IS NOT NULL AND state IN ('Placed','Preparing') ORDER BY created_at, token")
-    result={};totals={s:0 for s in stations};counts={s:0 for s in stations}
+    result={};counts={s:0 for s in stations};ahead_orders={s:set() for s in stations}
+    # Estimate the earliest free preparation slot independently at each station.
+    lanes={s:[0.0]*max(1,stations[s]["capacity"]) for s in stations}
     for r in active:
-        st=r["station"];cap=stations[st]["capacity"];qty=r["quantity"]-r["cancelled"]
-        rem=max(1,r["prep"]*qty - (max(0,(now()-r["started"])/60) if r["state"]=="Preparing" and r["started"] else 0))
-        ahead=counts[st];eta=max(1,math.ceil(totals[st]/cap+rem))
-        result[r["id"]]={"station_name":stations[st]["name"],"position":ahead+1,"ahead":ahead,"eta":eta}
-        counts[st]+=1;totals[st]+=rem
-    return stations,result,totals,counts
+        st=r["station"];qty=r["quantity"]-r["cancelled"]
+        remaining=max(1,r["prep"]*qty - (max(0,(now()-r["started"])/60) if r["state"]=="Preparing" and r["started"] else 0))
+        lane=min(range(len(lanes[st])),key=lambda j:lanes[st][j])
+        start_wait=0 if r["state"]=="Preparing" else max(0,math.ceil(lanes[st][lane]))
+        customers_ahead=len(ahead_orders[st]-{r["order_id"]})
+        result[r["id"]]={"station_name":stations[st]["name"],"position":counts[st]+1,"ahead":customers_ahead,"requests_ahead":counts[st],"wait_minutes":start_wait,"prep_remaining":math.ceil(remaining),"eta":max(1,math.ceil(start_wait+remaining))}
+        lanes[st][lane]+=remaining
+        counts[st]+=1; ahead_orders[st].add(r["order_id"])
+    next_wait={s:max(0,math.ceil(min(lanes[s]))) for s in stations}
+    for s in stations:
+        stations[s].update({"people_waiting":len(ahead_orders[s]),"active_requests":counts[s],"wait_minutes":next_wait[s]})
+    return stations,result,next_wait,counts
 @app.get("/api/catalog")
 def catalog():
     with db() as c:
-        st,qr,tot,counts=queues(c)
+        st,qr,waits,counts=queues(c)
         products=allrows(c,"SELECT * FROM products WHERE active=1 ORDER BY CAST(id AS INTEGER)")
-        for p in products:p["eta"]=math.ceil(tot[p["station"]]/st[p["station"]]["capacity"]+p["prep"]) if p["station"] else 0
+        for p in products:
+            sid=p["station"]; station=st.get(sid,{})
+            p["ahead"]=station.get("people_waiting",0)
+            p["requests_ahead"]=counts.get(sid,0)
+            p["wait_minutes"]=waits.get(sid,0)
+            p["eta"]=p["wait_minutes"]+p["prep"] if sid else 0
+            p["station_name"]=station.get("name","Instant pickup")
         return {"products":products,"stations":list(st.values()),"open":one(c,"SELECT value FROM settings WHERE id='open'")["value"]=="1","queue_counts":counts,"storage":"persistent" if PG else ("temporary" if DB_FILE.startswith("/tmp/") else "local")}
 class Line(BaseModel):
     product_id:str;quantity:int=Field(ge=1,le=20)
@@ -176,7 +190,7 @@ def format_order(c,r,qstats=None):
     rows=allrows(c,"SELECT * FROM order_items WHERE order_id=? ORDER BY created_at,id",(r["id"],))
     for i in rows:
         i["remaining"]=i["quantity"]-i["collected"]-i["cancelled"]
-        i.update(qstats0.get(i["id"],{"position":0,"ahead":0,"eta":0,"station_name":st.get(i["station"],{}).get("name","Instant pickup")}))
+        i.update(qstats0.get(i["id"],{"position":0,"ahead":0,"requests_ahead":0,"wait_minutes":0,"prep_remaining":0,"eta":0,"station_name":st.get(i["station"],{}).get("name","Instant pickup")}))
         i["request_id"]="REQ-"+i["id"][-8:] if i["station"] else None
         i["queue_token"]=f"Q-{i['token']:03d}" if i["token"] else None
     r["items"]=rows;r["status"]="Completed" if all(i["remaining"]==0 for i in rows) else ("Ready" if all(i["state"] in ("Ready","Completed","Cancelled") for i in rows) else "In progress")
