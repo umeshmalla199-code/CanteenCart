@@ -84,3 +84,23 @@ document.addEventListener('pointermove',e=>{
 },{passive:true});
 const wipe=document.createElement('div');wipe.className='cc-route-wipe';wipe.setAttribute('aria-hidden','true');document.body.append(wipe);
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act="view"]');if(!b||!on()||b.classList.contains('selected'))return;wipe.classList.remove('run');void wipe.offsetWidth;wipe.classList.add('run')},true);
+// Visible cross-device smoke fallback. Soft turbulent puffs are composited
+// locally, rather than loading animated images or relying on WebGL support.
+function visibleSmoke(){
+ const canvas=document.createElement('canvas');canvas.className='cc-smoke-soft';canvas.setAttribute('aria-hidden','true');document.body.append(canvas);
+ const ctx=canvas.getContext('2d',{alpha:true});if(!ctx)return;
+ let particles=[],prev=null,raf=0,last=0,w=0,h=0,stamp=0;const sprites=[];
+ for(let hue of [164,187,264,36]){
+  const s=document.createElement('canvas');s.width=s.height=128;const g=s.getContext('2d');
+  for(let i=0;i<18;i++){let angle=i*2.39996,rad=12+31*((i*37%19)/19),x=64+Math.cos(angle)*rad,y=64+Math.sin(angle)*rad,r=17+(i%6)*4;const grad=g.createRadialGradient(x,y,0,x,y,r);grad.addColorStop(0,'hsla('+hue+',95%,56%,.27)');grad.addColorStop(.38,'hsla('+hue+',96%,53%,.12)');grad.addColorStop(1,'hsla('+hue+',95%,50%,0)');g.fillStyle=grad;g.fillRect(x-r,y-r,r*2,r*2)}
+  sprites.push(s)
+ }
+ function resize(){const d=Math.min(devicePixelRatio||1,1.5);w=innerWidth;h=innerHeight;canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);ctx.setTransform(d,0,0,d,0,0)}
+ resize();addEventListener('resize',resize,{passive:true});
+ function emit(x,y,dx,dy,tap){if(!on())return;let n=tap?12:3;for(let i=0;i<n;i++){stamp++;let a=stamp*2.39996,speed=tap?2.4:1;particles.push({x:x+Math.sin(a)*6,y:y+Math.cos(a)*6,vx:-dx*.06+Math.cos(a)*speed,vy:-dy*.05+Math.sin(a)*speed-.42,age:0,life:1.0+(stamp%5)*.16,size:tap?38:25+(stamp%4)*5,rot:a,spin:Math.sin(a)*.035,sprite:sprites[Math.floor(stamp/5)%4]})}if(particles.length>240)particles.splice(0,particles.length-240);if(!raf){last=performance.now();raf=requestAnimationFrame(draw)}}
+ function draw(t){raf=0;if(!on()||document.hidden){ctx.clearRect(0,0,w,h);particles=[];return}const dt=Math.min(.05,(t-last)/1000);last=t;ctx.clearRect(0,0,w,h);particles=particles.filter(p=>p.age<p.life);for(const p of particles){p.age+=dt;const f=p.age/p.life;p.x+=(p.vx+Math.sin(p.age*3+p.rot)*.7)*dt*60;p.y+=(p.vy+Math.cos(p.age*3+p.rot)*.4)*dt*60;p.rot+=p.spin*dt*60;const s=p.size*(1+f*2.6);ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);ctx.globalAlpha=(1-f)**1.7*.80;ctx.drawImage(p.sprite,-s,-s,2*s,2*s);ctx.restore()}if(particles.length)raf=requestAnimationFrame(draw)}
+ document.addEventListener('pointermove',e=>{if(!on())return;let q={x:e.clientX,y:e.clientY};if(!prev||Math.hypot(q.x-prev.x,q.y-prev.y)>200)prev=q;let dx=q.x-prev.x,dy=q.y-prev.y,L=Math.hypot(dx,dy),steps=Math.max(1,Math.min(10,Math.ceil(L/12)));for(let i=1;i<=steps;i++)emit(prev.x+dx*i/steps,prev.y+dy*i/steps,dx/steps,dy/steps,false);prev=q},{passive:true});
+ document.addEventListener('pointerdown',e=>{prev={x:e.clientX,y:e.clientY};emit(e.clientX,e.clientY,0,0,true)},{passive:true});
+ document.addEventListener('pointerleave',()=>{prev=null},{passive:true});
+}
+visibleSmoke();
