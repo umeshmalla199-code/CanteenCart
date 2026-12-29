@@ -23,7 +23,9 @@ def connect():
     if PG:
         import psycopg
         from psycopg.rows import dict_row
-        return psycopg.connect(DB_URL,row_factory=dict_row,options="-c search_path=canteen",connect_timeout=10)
+        c=psycopg.connect(DB_URL,row_factory=dict_row,connect_timeout=10)
+        c.execute("SET search_path TO canteen")
+        return c
     c=sqlite3.connect(DB_FILE,timeout=15,isolation_level=None)
     c.row_factory=sqlite3.Row;c.execute("PRAGMA foreign_keys=ON");return c
 def sql(c,q,p=()):
@@ -162,7 +164,7 @@ def catalog():
         st,qr,tot,counts=queues(c)
         products=allrows(c,"SELECT * FROM products WHERE active=1 ORDER BY CAST(id AS INTEGER)")
         for p in products:p["eta"]=math.ceil(tot[p["station"]]/st[p["station"]]["capacity"]+p["prep"]) if p["station"] else 0
-        return {"products":products,"stations":list(st.values()),"open":one(c,"SELECT value FROM settings WHERE id='open'")["value"]=="1","queue_counts":counts}
+        return {"products":products,"stations":list(st.values()),"open":one(c,"SELECT value FROM settings WHERE id='open'")["value"]=="1","queue_counts":counts,"storage":"persistent" if PG else ("temporary" if DB_FILE.startswith("/tmp/") else "local")}
 class Line(BaseModel):
     product_id:str;quantity:int=Field(ge=1,le=20)
 class Checkout(BaseModel):
@@ -231,7 +233,7 @@ def qr(oid:str,u=Depends(auth)):
 def walkin(data:Checkout,u=Depends(admin)):
     with db(True) as c:return checkout(c,data,u,"walk-in")
 class Change(BaseModel):
-    action:str;quantity:int=Field(default=1,ge=1,le=20);reason:str=""
+    action:str;quantity:int=Field(default=1,ge=1,le=20);reason:str="";minutes:Optional[int]=Field(default=None,ge=1,le=180)
 @app.post("/api/orders/{oid}/items/{lid}")
 def change(oid:str,lid:str,data:Change,u=Depends(auth)):
     with db(True) as c:
@@ -260,6 +262,9 @@ def change(oid:str,lid:str,data:Change,u=Depends(auth)):
             elif a=="ready":
                 if i["state"] not in ("Placed","Preparing") or not i["station"]:fail(409,"Item is not preparing.")
                 sql(c,"UPDATE order_items SET state='Ready' WHERE id=?",(lid,))
+            elif a=="eta":
+                if i["state"] not in ("Placed","Preparing") or not i["station"] or data.minutes is None:fail(409,"Only queued/preparing items can have prep time adjusted.")
+                sql(c,"UPDATE order_items SET prep=?,started=? WHERE id=?",(data.minutes,now() if i["state"]=="Preparing" else None,lid))
             elif a=="collect":
                 if i["state"]!="Ready":fail(409,"Only ready items can be collected.")
                 if data.quantity>rem:fail(409,"Quantity is already collected or cancelled.")
