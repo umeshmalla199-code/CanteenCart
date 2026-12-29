@@ -1,0 +1,25 @@
+CREATE SCHEMA IF NOT EXISTS canteen; SET search_path TO canteen;
+
+CREATE TABLE IF NOT EXISTS settings(id TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT NOT NULL, passhash TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('student','admin')), created_at BIGINT NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), expires BIGINT NOT NULL);
+CREATE TABLE IF NOT EXISTS stations(id TEXT PRIMARY KEY, name TEXT NOT NULL, capacity INTEGER NOT NULL CHECK(capacity>=1));
+CREATE TABLE IF NOT EXISTS products(id TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL, diet TEXT NOT NULL, price INTEGER NOT NULL CHECK(price>=0), stock INTEGER NOT NULL CHECK(stock>=0), prep INTEGER NOT NULL CHECK(prep>=0), station TEXT REFERENCES stations(id), refundable INTEGER NOT NULL CHECK(refundable IN (0,1)), active INTEGER NOT NULL CHECK(active IN (0,1)), art TEXT NOT NULL, description TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY, user_id TEXT REFERENCES users(id), customer TEXT NOT NULL, source TEXT NOT NULL, total INTEGER NOT NULL, refunded INTEGER NOT NULL DEFAULT 0, payment TEXT NOT NULL, created_at BIGINT NOT NULL, idem TEXT UNIQUE NOT NULL);
+CREATE TABLE IF NOT EXISTS order_items(id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id), product_id TEXT NOT NULL REFERENCES products(id), name TEXT NOT NULL, quantity INTEGER NOT NULL CHECK(quantity>0), collected INTEGER NOT NULL DEFAULT 0, cancelled INTEGER NOT NULL DEFAULT 0, price INTEGER NOT NULL, refundable INTEGER NOT NULL, station TEXT REFERENCES stations(id), prep INTEGER NOT NULL, token INTEGER, state TEXT NOT NULL, created_at BIGINT NOT NULL, started BIGINT, CHECK(collected+cancelled<=quantity));
+CREATE TABLE IF NOT EXISTS refunds(id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES orders(id), item_id TEXT NOT NULL REFERENCES order_items(id), quantity INTEGER NOT NULL, amount INTEGER NOT NULL, reason TEXT NOT NULL, created_at BIGINT NOT NULL);
+CREATE TABLE IF NOT EXISTS inventory(id TEXT PRIMARY KEY, product_id TEXT NOT NULL REFERENCES products(id), delta INTEGER NOT NULL, reason TEXT NOT NULL, created_at BIGINT NOT NULL);
+CREATE INDEX IF NOT EXISTS orders_user ON orders(user_id,created_at);
+CREATE INDEX IF NOT EXISTS queue_items ON order_items(station,state,created_at);
+CREATE INDEX IF NOT EXISTS items_order ON order_items(order_id);
+
+REVOKE ALL ON SCHEMA canteen FROM PUBLIC, anon, authenticated;
+ALTER TABLE canteen.settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE canteen.users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE canteen.sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE canteen.stations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE canteen.products ENABLE ROW LEVEL SECURITY;
+ALTER TABLE canteen.orders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE canteen.order_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE canteen.refunds ENABLE ROW LEVEL SECURITY;
+ALTER TABLE canteen.inventory ENABLE ROW LEVEL SECURITY;
