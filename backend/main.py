@@ -91,6 +91,12 @@ EXTRA_PRODUCTS=[
 for i,(name,category,price,art) in enumerate(EXTRA_PRODUCTS,10001):
     sealed=category in ("Packaged snacks","Cold drinks")
     P.append((str(i),name,category,"Veg",price,24,0,None,int(sealed),1,art,"Demo inventory • "+("Chilled pickup" if category in ("Cold drinks","Ice creams") else "Instant pickup")))
+# Additional retail assortment; IDs are reserved separately from the original catalog.
+CINEMA_PRODUCTS=[('Bingo Mad Angles Achari Masti', 'Packaged snacks', 20, 'chips'), ('Doritos Nacho Cheese', 'Packaged snacks', 30, 'chips'), ("Lay's Maxx Sizzling Barbeque", 'Packaged snacks', 30, 'chips'), ('Pringles Original', 'Packaged snacks', 65, 'chips'), ('Balaji Simply Salted Wafers', 'Packaged snacks', 20, 'chips'), ('Parle-G', 'Packaged snacks', 10, 'biscuits'), ('Good Day Cashew', 'Packaged snacks', 20, 'biscuits'), ('Oreo Vanilla Creme', 'Packaged snacks', 30, 'biscuits'), ('Hide & Seek Chocolate Chip', 'Packaged snacks', 30, 'biscuits'), ('Dark Fantasy Choco Fills', 'Packaged snacks', 40, 'biscuits'), ('Britannia Jim Jam', 'Packaged snacks', 25, 'biscuits'), ('KitKat', 'Packaged snacks', 30, 'chocolate'), ('Cadbury 5 Star', 'Packaged snacks', 20, 'chocolate'), ('Cadbury Perk', 'Packaged snacks', 10, 'chocolate'), ('Nestle Munch', 'Packaged snacks', 10, 'chocolate'), ('Snickers', 'Packaged snacks', 30, 'chocolate'), ('Cadbury Gems', 'Packaged snacks', 10, 'chocolate'), ('Milkybar', 'Packaged snacks', 20, 'chocolate'), ('Coca-Cola 250ml', 'Cold drinks', 25, 'orange'), ('Mountain Dew 250ml', 'Cold drinks', 25, 'lemon'), ('Sting 250ml', 'Cold drinks', 20, 'orange'), ('Amul Kool Badam 200ml', 'Cold drinks', 30, 'mango'), ("Kwality Wall's Feast Chocolate", 'Ice creams', 45, 'chocolate'), ('Amul Rajbhog Cup', 'Ice creams', 40, 'pastry'), ('Orange Ice Candy', 'Ice creams', 15, 'orange')]
+for i,(name,category,price,art) in enumerate(CINEMA_PRODUCTS,11001):
+    sealed=category in ("Packaged snacks","Cold drinks")
+    P.append((str(i),name,category,"Veg",price,24,0,None,int(sealed),1,art,"Demo inventory • "+("Chilled pickup" if category in ("Cold drinks","Ice creams") else "Instant pickup")))
+
 def ph(password,salt=None):
     salt=salt or secrets.token_hex(16)
     return salt+":"+hashlib.pbkdf2_hmac("sha256",password.encode(),bytes.fromhex(salt),210000).hex()
@@ -183,12 +189,12 @@ def ensure_market_catalog():
     global _market_catalog_ready
     if _market_catalog_ready:return
     with db(True) as c:
-        marker=one(c,"SELECT value FROM settings WHERE id=?",("market_v2_seed",))
+        marker=one(c,"SELECT value FROM settings WHERE id=?",("market_v3_seed",))
         if not marker:
             for r in P:
                 if int(r[0])>=10001:
                     sql(c,"INSERT INTO products(id,name,category,diet,price,stock,prep,station,refundable,active,art,description) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING",r)
-            sql(c,"INSERT INTO settings(id,value) VALUES(?,?) ON CONFLICT(id) DO NOTHING",("market_v2_seed","1"))
+            sql(c,"INSERT INTO settings(id,value) VALUES(?,?) ON CONFLICT(id) DO NOTHING",("market_v3_seed","1"))
     _market_catalog_ready=True
 @app.get("/api/catalog")
 def catalog():
@@ -363,3 +369,4 @@ def dashboard(u=Depends(admin)):
 FRONT=ROOT/"frontend"
 if FRONT.exists():
     app.mount("/",StaticFiles(directory=str(FRONT),html=True),name="frontend")
+
