@@ -1,0 +1,49 @@
+/* Motion Pro: layered animated lighting, custom pointer, touch bursts, staggered page entry. */
+.motion-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}.cinema-film{position:absolute;inset:0;z-index:1;overflow:hidden;pointer-events:none;background:linear-gradient(120deg,transparent 35%,#ffe3ad0e 49%,transparent 63%);background-size:220% 100%}
+html.cc-motion-on .cinema-backdrop{animation:cc-camera 11s ease-in-out infinite alternate!important;transform:translate3d(var(--px,0px),calc(var(--py,0px) + var(--scroll-shift,0px)),0) scale(1.09);transition:transform .35s cubic-bezier(.16,1,.3,1)!important}
+html.cc-motion-on .auth-hero .auth-cinema-image{animation:cc-auth-camera 14s ease-in-out infinite alternate!important}
+html.cc-motion-on .cinema-film{animation:cc-film-sweep 6s ease-in-out infinite!important}
+html.cc-motion-on .cinema-copy h1{animation:cc-title 1.05s cubic-bezier(.18,.88,.24,1) both!important}
+html.cc-motion-on .cinema-copy p{animation:cc-reveal-text .86s .2s both!important}
+html.cc-motion-on .cinema-ctas{animation:cc-reveal-text .86s .4s both!important}
+html.cc-motion-on .cinema-label{animation:cc-reveal-text .6s .05s both!important}
+html.cc-motion-on .cinema-primary{position:relative;overflow:hidden}
+html.cc-motion-on .cinema-primary::after{content:'';position:absolute;inset:-30% -30%;background:linear-gradient(105deg,transparent 30%,#ffffff6e 49%,transparent 67%);transform:translateX(-105%);animation:cc-button-gloss 4.8s 1s infinite!important;pointer-events:none}
+html.cc-motion-on .cinema-category img{animation:cc-levitate 4s ease-in-out infinite alternate!important;animation-delay:calc(var(--motion-delay,0ms) * -3)!important}
+html.cc-motion-on .cinema-category:nth-child(2n) img{animation-direction:alternate-reverse!important}
+html.cc-motion-on .freezer-showcase .frost-orb{animation:cc-glacier 6s ease-in-out infinite alternate!important}
+html.cc-motion-on .freezer-showcase::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:2;border-radius:inherit;background:linear-gradient(110deg,transparent 46%,#ffffff70 51%,transparent 57%);background-size:260% 100%;animation:cc-film-sweep 8s ease-in-out infinite!important}
+html.cc-motion-on .motion-page-in{animation:cc-page-in .66s cubic-bezier(.16,1,.3,1) both!important}
+html.cc-motion-on .motion-await{opacity:0;transform:translateY(24px) scale(.97);transition:opacity .54s var(--motion-delay,0ms),transform .62s var(--motion-delay,0ms) cubic-bezier(.18,.82,.18,1)!important}
+html.cc-motion-on .motion-await.motion-in{opacity:1;transform:translateY(0) scale(1)}
+html.cc-motion-on .card.motion-in:hover{transform:translateY(-5px) scale(1.012)}
+html.cc-motion-on .card-media img{transition:transform .48s cubic-bezier(.18,.82,.18,1)!important}
+html.cc-motion-on .card:hover .card-media img{transform:scale(1.085)}
+html.cc-motion-on .overlay .modal,html.cc-motion-on .overlay .drawer{animation:cc-panel .38s cubic-bezier(.16,1,.3,1) both!important}
+html.cc-motion-on .cart-icon:active,html.cc-motion-on .btn:active,html.cc-motion-on .freezer-add:active{animation:cc-press .34s both!important}
+.cinema-progress{display:none;height:3px;position:fixed;top:0;left:0;right:0;background:linear-gradient(90deg,#a37938,#f4d993,#4f9b6a);transform-origin:left;transform:scaleX(0);z-index:9999;pointer-events:none;box-shadow:0 0 10px #dbb86c}
+html.cc-motion-on .cinema-progress{display:block}
+.motion-pointer{position:fixed;top:-100px;left:-100px;width:0;height:0;z-index:100000;pointer-events:none;opacity:0;transition:opacity .15s!important;display:none}
+.motion-pointer>span{position:absolute;left:-24px;top:-24px;width:48px;height:48px;border:2px solid #d6a64f;border-radius:50%;box-shadow:0 0 14px #d2a24e6b,inset 0 0 10px #e4b45f32;transition:transform .24s,background .24s!important}
+.motion-pointer>b{position:absolute;width:7px;height:7px;border-radius:50%;background:#e8be69;left:-3.5px;top:-3.5px;box-shadow:0 0 12px #e8b752}
+.motion-pointer>i{position:absolute;width:5px;height:5px;border-radius:50%;background:#c69b4e;left:-2.5px;top:-2.5px;opacity:.68;box-shadow:0 0 7px #caa153}.motion-pointer>i:nth-last-child(2){opacity:.4}.motion-pointer>i:last-child{opacity:.22}
+.motion-pointer.hover-target>span{transform:scale(1.36);background:#d1a35122;border-color:#eab951}.motion-pointer.press>span{transform:scale(.58)}
+@media(pointer:fine){html.cc-motion-on .motion-pointer{display:block}html.cc-motion-on .motion-pointer.visible{opacity:1}}
+.touch-effect-layer{position:fixed;inset:0;z-index:99999;pointer-events:none;overflow:hidden}.motion-tap{position:absolute;width:0;height:0;pointer-events:none}.motion-tap span{position:absolute;left:-34px;top:-34px;width:68px;height:68px;border:2px solid #deb052;border-radius:50%;box-shadow:0 0 12px #e1b25764;animation:cc-tap-ring .63s ease-out both!important}.motion-tap i{position:absolute;left:-2px;top:-2px;width:4px;height:4px;border-radius:50%;background:#d6a34b;animation:cc-tap-spark .65s ease-out both!important;--a:0deg}
+.motion-toggle{position:absolute;z-index:5;right:18px;top:18px;color:#fff2d3;font-weight:800;font-size:11px;padding:9px 11px;border:1px solid #f2e4c160;border-radius:99px;background:#1d3527b8;backdrop-filter:blur(8px);cursor:pointer;white-space:nowrap}.motion-toggle::before{content:'✧';margin-right:5px;color:#f0cf80}.motion-toggle[aria-pressed=false]{opacity:.88}
+html.cc-motion-off .motion-await{opacity:1;transform:none}.cc-motion-off .cinema-hero *,html.cc-motion-off .auth-cinema-image,html.cc-motion-off .motion-await{animation:none!important;transition:none!important}.cc-motion-off .motion-canvas,.cc-motion-off .motion-pointer,.cc-motion-off .cinema-film,.cc-motion-off .touch-effect-layer{display:none!important}html.cc-motion-off .cinema-backdrop{transform:none!important}
+@keyframes cc-camera{0%{transform:translate3d(calc(var(--px,0px) - 6px),calc(var(--py,0px) + var(--scroll-shift,0px) + 2px),0) scale(1.035)}100%{transform:translate3d(calc(var(--px,0px) + 16px),calc(var(--py,0px) + var(--scroll-shift,0px) - 5px),0) scale(1.14)}}
+@keyframes cc-auth-camera{from{transform:scale(1.02) translateX(-3px)}to{transform:scale(1.12) translateX(12px)}}
+@keyframes cc-film-sweep{0%,16%{background-position:180% 0;opacity:.1}45%{opacity:.7}82%,100%{background-position:-100% 0;opacity:0}}
+@keyframes cc-title{0%{opacity:0;transform:translateY(38px);filter:blur(9px)}100%{opacity:1;transform:translateY(0);filter:blur(0)}}
+@keyframes cc-reveal-text{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+@keyframes cc-page-in{from{opacity:.2;transform:translateY(15px);filter:blur(3px)}to{opacity:1;transform:translateY(0);filter:blur(0)}}
+@keyframes cc-button-gloss{0%,60%{transform:translateX(-115%)}84%,100%{transform:translateX(115%)}}
+@keyframes cc-levitate{0%{transform:translateY(3px) rotate(-9deg)}100%{transform:translateY(-8px) rotate(-2deg) scale(1.035)}}
+@keyframes cc-glacier{from{transform:translateX(24px) scale(.96);opacity:.65}to{transform:translateX(-30px) scale(1.11);opacity:1}}
+@keyframes cc-panel{from{opacity:0;transform:translateY(26px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes cc-press{0%{transform:scale(.93)}55%{transform:scale(1.06)}100%{transform:scale(1)}}
+@keyframes cc-tap-ring{from{transform:scale(.15);opacity:1}to{transform:scale(1.7);opacity:0}}
+@keyframes cc-tap-spark{from{transform:rotate(var(--a)) translateX(4px) scale(1.25);opacity:1}to{transform:rotate(var(--a)) translateX(47px) scale(.2);opacity:0}}
+@media(max-width:600px){.motion-toggle{top:10px;right:10px;font-size:10px;padding:6px 8px}.cinema-copy{padding-top:55px}.cinema-film{z-index:0}html.cc-motion-on .cinema-backdrop{animation:cc-camera-mobile 8s ease-in-out infinite alternate!important}.motion-canvas{z-index:1}.cinema-copy{z-index:3}}
+@keyframes cc-camera-mobile{from{transform:translate3d(-3px,4px,0) scale(1.02)}to{transform:translate3d(9px,-9px,0) scale(1.13)}}
