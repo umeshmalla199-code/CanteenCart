@@ -20,8 +20,8 @@ export function setupJourney(page){
 }
 function update(){
   if(!journey||!scene)return;
-  const r=journey.getBoundingClientRect(),h=scene.offsetHeight,top=parseFloat(getComputedStyle(scene).top)||0;
-  target=on()?clamp((top-r.top)/Math.max(1,r.height-h)):0;
+  const r=scene.getBoundingClientRect(),header=document.querySelector('.header')?.getBoundingClientRect().height||0;
+  target=on()?clamp((header-r.top)/Math.max(1,r.height*.82)):0;
 }
 addEventListener('scroll',update,{passive:true});addEventListener('resize',update,{passive:true});
 document.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'){mouseX=(e.clientX/innerWidth-.5);mouseY=(e.clientY/innerHeight-.5)}},{passive:true});
@@ -39,7 +39,7 @@ function frame(t){
   scene.style.setProperty('--film-lift',(-p*90)+'px');
   const ctr=scene.querySelector('.cc-film-track span');if(ctr)ctr.style.transform='scaleX('+(.05+p*.95)+')';
   const counter=scene.querySelector('.cc-chapter-count');if(counter)counter.textContent=k>.5?'02 / 02':'01 / 02';
-  const copy=scene.querySelector('.cinema-copy');if(copy){copy.style.pointerEvents=out>.9?'none':'';copy.querySelectorAll('button').forEach(b=>b.tabIndex=out>.9?-1:0)}
+  const copy=scene.querySelector('.cinema-copy');if(copy){copy.style.pointerEvents='';copy.querySelectorAll('button').forEach(b=>b.tabIndex=0)}
   raf=requestAnimationFrame(frame)
 }
 
