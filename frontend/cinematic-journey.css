@@ -53,3 +53,18 @@ html.cc-motion-off .cc-smoke{display:none}
 @media(max-width:760px){.cc-shot-b{clip-path:circle(var(--film-iris,0%) at 67% 67%)}}
 .cc-smoke-soft{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:100002;mix-blend-mode:normal}
 html.cc-motion-off .cc-smoke-soft{display:none}
+/* Living colored atmosphere; grain field layers above photography, below content. */
+.cc-color-atmosphere{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none;mix-blend-mode:screen;opacity:.73;background:radial-gradient(ellipse at 92% 8%,#f8a63f38,transparent 42%),radial-gradient(ellipse at 8% 76%,#11c6ad38,transparent 56%),radial-gradient(ellipse at 72% 100%,#8d58f348,transparent 45%);transform:scale(1.12);filter:hue-rotate(calc(var(--color-shift,0) * 92deg))}
+.cc-color-atmosphere:after,.cc-color-atmosphere:before{content:"";position:absolute;inset:-22%;background:radial-gradient(ellipse at 50% 28%,#ffbc5c55,transparent 28%),radial-gradient(ellipse at 83% 65%,#22c4ba65,transparent 30%),radial-gradient(ellipse at 18% 85%,#945fec3e,transparent 30%);filter:blur(32px);animation:cc-aurora-drift 9s ease-in-out infinite alternate;transform-origin:center}
+.cc-color-atmosphere:after{animation-direction:alternate-reverse;animation-duration:14s;opacity:.65;transform:rotate(115deg)}
+@keyframes cc-aurora-drift{0%{transform:translate3d(-10%,-8%,0) rotate(-9deg) scale(1.02)}100%{transform:translate3d(11%,8%,0) rotate(13deg) scale(1.18)}}
+.cc-grain-field{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
+.cc-film-stage .cinema-copy,.cc-film-stage .cc-chapter{z-index:4}
+.cc-film-stage .cinema-particles{opacity:.2}
+.cc-fleeting-cursor{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:100005;visibility:hidden}
+.motion-pointer,.cc-smoke,.cc-smoke-soft{display:none!important}
+html.cc-motion-off .cc-grain-field,html.cc-motion-off .cc-color-atmosphere,html.cc-motion-off .cc-fleeting-cursor{display:none!important}
+html.cc-motion-on body{background:radial-gradient(ellipse at 16% 15%,#d9f3ea9c,transparent 44%),radial-gradient(ellipse at 76% 40%,#ffe0ac60,transparent 52%),radial-gradient(ellipse at 36% 83%,#e1d5fa65,transparent 45%),#f8f7f2;background-size:150% 170%;background-attachment:fixed;animation:cc-menu-atmosphere 16s ease-in-out infinite alternate}
+@keyframes cc-menu-atmosphere{from{background-position:0 0}to{background-position:100% 100%}}
+html.cc-motion-on .motion-tap span,html.cc-motion-on .motion-tap i{animation-duration:.29s!important}
+@media(pointer:coarse){.cc-fleeting-cursor{display:none!important}}
