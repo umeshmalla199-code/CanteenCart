@@ -8,8 +8,15 @@ export function setupJourney(page){
   if(!h){journey=null;scene=null;return}
   if(h.closest('.cc-journey'))return;
   const food=page==='food';
-  const w=document.createElement('div');w.className='cc-journey';h.before(w);w.append(h);journey=w;scene=h;
+  const w=document.createElement('div');w.className='cc-journey'+(food?'':' cc-market-journey');h.before(w);w.append(h);journey=w;scene=h;
   h.classList.add('cc-film-stage');
+  if(!food){
+    // One market photograph; no second layer, crossfade, or mobile zoom swap.
+    h.classList.add('cc-market-stage');
+    h.insertAdjacentHTML('afterbegin','<div class="cc-shot cc-shot-a"></div><div class="cc-film-vignette"></div><div class="cc-frame"><i></i><i></i><i></i><i></i></div>');
+    h.querySelector('.cc-shot-a').style.backgroundImage='url(/scenes/market.webp)';
+    grainFX=null;target=progress=0;return;
+  }
   h.insertAdjacentHTML('afterbegin','<div class="cc-shot cc-shot-a"><div class="cc-light"></div></div><div class="cc-shot cc-shot-b"><div class="cc-light"></div></div><div class="cc-color-atmosphere"></div><div class="cc-film-vignette"></div><div class="cc-frame"><i></i><i></i><i></i><i></i></div>');
   h.querySelector('.cinema-copy').insertAdjacentHTML('afterend','<div class="cc-chapter" aria-hidden="true"><p class="cc-chapter-kicker">'+(food?'FRESHLY PREPARED':'THE FREEZER')+'</p><h2>'+(food?'Made when<br><em>you order.</em>':'A colder kind<br><em>of break.</em>')+'</h2><p class="cc-chapter-desc">'+(food?'Real food. Live preparation times. Arrive when it is ready.':'Cold drinks, ice creams and chilled favourites, waiting for pickup.')+'</p></div>');
   h.insertAdjacentHTML('beforeend','<div class="cc-film-controls"><div class="cc-film-track"><span></span></div><span class="cc-chapter-count">01 / 02</span><button type="button" class="cc-skip" data-act="'+(food?'scroll-menu':'scroll-products')+'">Skip to menu <span>↘</span></button></div>');
@@ -19,7 +26,7 @@ export function setupJourney(page){
   grainFX=makeGrainField(h,food);target=progress=0;update();if(!raf)raf=requestAnimationFrame(frame);
 }
 function update(){
-  if(!journey||!scene)return;
+  if(!journey||!scene||scene.classList.contains('cc-market-stage'))return;
   const r=scene.getBoundingClientRect(),header=document.querySelector('.header')?.getBoundingClientRect().height||0;
   target=on()?clamp((header-r.top)/Math.max(1,r.height*.82)):0;
 }
@@ -95,17 +102,41 @@ function makeGrainField(hero,food){
  };
 }
 
-// One tiny comet trail, no persistent pointer overlay and no feedback texture.
-// Every pixel is erased each frame; the hard idle timeout is independent of RAF.
+// Gold and teal comet follows pointer movement and mouse-wheel scrolling.
+// Canvas is cleared every frame and fully hidden shortly after input stops.
 function fleetingCursor(){
  const c=document.createElement('canvas');c.className='cc-fleeting-cursor';c.setAttribute('aria-hidden','true');document.body.append(c);
- const x=c.getContext('2d');if(!x)return;let pts=[],r=0,timer=0,lastPoint=null,d=1,w=0,h=0,lastMove=0;
- function clear(){clearTimeout(timer);timer=0;if(r)cancelAnimationFrame(r);r=0;pts=[];lastPoint=null;x.clearRect(0,0,w,h);c.style.visibility='hidden'}
- function resize(){clear();w=innerWidth;h=innerHeight;d=Math.min(devicePixelRatio||1,1.5);c.width=Math.round(w*d);c.height=Math.round(h*d);x.setTransform(d,0,0,d,0,0)}
- resize();addEventListener('resize',resize,{passive:true});addEventListener('scroll',clear,{passive:true});addEventListener('blur',clear);document.addEventListener('visibilitychange',clear);document.addEventListener('pointerleave',clear);document.addEventListener('pointercancel',clear);
- function paint(t){r=0;x.clearRect(0,0,w,h);if(!on()||t-lastMove>155){clear();return}pts=pts.filter(p=>t-p.t<145);
- for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],f=1-(t-b.t)/145;if(f<=0)continue;x.beginPath();x.lineCap='round';x.lineJoin='round';x.strokeStyle='rgba(24,155,128,'+(.55*f)+')';x.lineWidth=4.4*f;x.moveTo(a.x,a.y);x.lineTo(b.x,b.y);x.stroke();x.beginPath();x.strokeStyle='rgba(255,207,133,'+(.92*f)+')';x.lineWidth=1.7*f;x.moveTo(a.x,a.y);x.lineTo(b.x,b.y);x.stroke()}
- if(pts.length)r=requestAnimationFrame(paint);else clear()}
- document.addEventListener('pointermove',e=>{if(!on()||e.pointerType==='touch'||e.target.closest('input,textarea,select')){clear();return}const t=performance.now(),p={x:e.clientX,y:e.clientY,t};if(lastPoint&&Math.hypot(p.x-lastPoint.x,p.y-lastPoint.y)<1.5)return;if(lastPoint&&Math.hypot(p.x-lastPoint.x,p.y-lastPoint.y)>100)pts=[];lastPoint=p;pts.push(p);if(pts.length>12)pts.shift();lastMove=t;c.style.visibility='visible';clearTimeout(timer);timer=setTimeout(clear,165);if(!r)r=requestAnimationFrame(paint)},{passive:true});
+ const ctx=c.getContext('2d');if(!ctx)return;
+ let points=[],bursts=[],frame=0,timer=0,pos=null,w=0,h=0,d=1,lastWheel=0,lastY=scrollY;
+ function clear(){clearTimeout(timer);timer=0;if(frame)cancelAnimationFrame(frame);frame=0;points=[];bursts=[];ctx.clearRect(0,0,w,h);c.style.visibility='hidden'}
+ function resize(){clear();w=innerWidth;h=innerHeight;d=Math.min(devicePixelRatio||1,1.5);c.width=Math.round(w*d);c.height=Math.round(h*d);ctx.setTransform(d,0,0,d,0,0)}
+ resize();addEventListener('resize',resize,{passive:true});addEventListener('blur',()=>{pos=null;clear()});document.addEventListener('visibilitychange',clear);document.addEventListener('pointerleave',()=>{pos=null;clear()});document.addEventListener('pointercancel',()=>{pos=null;clear()});
+ function wake(){c.style.visibility='visible';clearTimeout(timer);timer=setTimeout(clear,570);if(!frame)frame=requestAnimationFrame(paint)}
+ function paint(t){
+  frame=0;ctx.clearRect(0,0,w,h);if(!on()||document.hidden){clear();return}
+  points=points.filter(p=>t-p.t<380);bursts=bursts.filter(b=>t-b.t<490);
+  for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],f=1-(t-b.t)/380;if(f<=0||Math.hypot(b.x-a.x,b.y-a.y)>160)continue;
+   ctx.beginPath();ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='rgba(46,223,185,'+(.65*f)+')';ctx.lineWidth=8*f;ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+   ctx.beginPath();ctx.strokeStyle='rgba(255,226,156,'+(.98*f)+')';ctx.lineWidth=2.7*f;ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+  }
+  for(const b of bursts){const p=(t-b.t)/490,f=1-p,dir=b.dir,dy=dir*(10+p*68),radius=7+p*23;
+   ctx.save();ctx.translate(b.x,b.y);ctx.strokeStyle='rgba(255,224,145,'+(.9*f)+')';ctx.lineWidth=2.3*f;ctx.beginPath();ctx.arc(0,0,radius,-Math.PI*.8,Math.PI*.73);ctx.stroke();
+   ctx.strokeStyle='rgba(81,241,210,'+(.85*f)+')';ctx.lineWidth=3*f;ctx.beginPath();ctx.moveTo(-10,dy*.3);ctx.quadraticCurveTo(0,dy*.1,2,dy);ctx.stroke();
+   ctx.strokeStyle='rgba(255,219,140,'+(.95*f)+')';ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(7,dy*.42);ctx.quadraticCurveTo(14,dy*.64,9,dy*.84);ctx.stroke();
+   for(let i=0;i<5;i++){const a=i*1.37,xx=Math.sin(a)*(9+p*22),yy=dy*(.25+i*.14);ctx.fillStyle='rgba(255,233,162,'+(.9*f)+')';ctx.beginPath();ctx.arc(xx,yy,1.3+f,0,Math.PI*2);ctx.fill()}ctx.restore();
+  }
+  if(points.length||bursts.length)frame=requestAnimationFrame(paint);else clear();
+ }
+ function burst(dir){if(!pos||!on())return;const t=performance.now();if(t-lastWheel<65)return;lastWheel=t;bursts.push({x:pos.x,y:pos.y,dir:dir||1,t});if(bursts.length>8)bursts.shift();wake()}
+ document.addEventListener('pointermove',e=>{
+  if(!on()||e.pointerType==='touch'||e.target.closest('input,textarea,select')){pos=null;clear();return}
+  const t=performance.now(),p={x:e.clientX,y:e.clientY,t};const prev=pos;pos=p;
+  if(prev&&Math.hypot(p.x-prev.x,p.y-prev.y)<1.5)return;
+  if(prev&&Math.hypot(p.x-prev.x,p.y-prev.y)>160)points=[];
+  if(!points.length&&prev&&t-prev.t<380)points.push(prev);
+  points.push(p);if(points.length>22)points.shift();wake()
+ },{passive:true});
+ addEventListener('wheel',e=>{if(!on()||e.ctrlKey||e.target.closest?.('input,select,textarea'))return;pos={x:e.clientX,y:e.clientY,t:performance.now()};burst(Math.sign(e.deltaY))},{passive:true});
+ addEventListener('scroll',()=>{const y=scrollY,delta=y-lastY;lastY=y;if(Math.abs(delta)>1&&pos&&performance.now()-lastWheel>120)burst(Math.sign(delta))},{passive:true});
 }
 fleetingCursor();
