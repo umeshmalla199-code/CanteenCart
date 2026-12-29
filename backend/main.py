@@ -176,8 +176,23 @@ def queues(c):
     for s in stations:
         stations[s].update({"people_waiting":len(ahead_orders[s]),"active_requests":counts[s],"wait_minutes":next_wait[s]})
     return stations,result,next_wait,counts
+# Serverless hosts may skip ASGI startup hooks. Install this additive catalog
+# migration once per database, preserving existing order history and stock.
+_market_catalog_ready=False
+def ensure_market_catalog():
+    global _market_catalog_ready
+    if _market_catalog_ready:return
+    with db(True) as c:
+        marker=one(c,"SELECT value FROM settings WHERE id=?",("market_v2_seed",))
+        if not marker:
+            for r in P:
+                if int(r[0])>=10001:
+                    sql(c,"INSERT INTO products(id,name,category,diet,price,stock,prep,station,refundable,active,art,description) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING",r)
+            sql(c,"INSERT INTO settings(id,value) VALUES(?,?) ON CONFLICT(id) DO NOTHING",("market_v2_seed","1"))
+    _market_catalog_ready=True
 @app.get("/api/catalog")
 def catalog():
+    ensure_market_catalog()
     with db() as c:
         st,qr,waits,counts=queues(c)
         products=allrows(c,"SELECT * FROM products WHERE active=1 ORDER BY CAST(id AS INTEGER)")
