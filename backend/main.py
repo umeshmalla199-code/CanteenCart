@@ -81,6 +81,16 @@ for d,price in [("Veg",80),("Egg",90),("Chicken",110)]:
     product(d+" biryani","Biryani",d,price,20,10,"S02",False,"biryani","Fragrant rice and spices")
 for n,pr in [("Mango",40),("Orange",30),("Watermelon",30),("Pineapple",40),("Lemon",25)]:
     product(n+" juice","Juices","Veg",pr,25,3,"S03",False,n.lower(),"Freshly prepared juice")
+# Additional demo variants use reserved stable numeric IDs; existing inventory is untouched.
+EXTRA_PRODUCTS=[
+("Classic salted chips","Packaged snacks",20,"chips"),("Masala chips","Packaged snacks",20,"chips"),("Cream & onion chips","Packaged snacks",20,"chips"),("Tomato chips","Packaged snacks",20,"chips"),("Spicy cheese crisps","Packaged snacks",20,"chips"),("Kurkure Masala Munch","Packaged snacks",20,"chips"),("Kurkure Green Chutney","Packaged snacks",20,"chips"),("Butter cookies","Packaged snacks",25,"biscuits"),("Vanilla cream biscuits","Packaged snacks",15,"biscuits"),("Orange cream biscuits","Packaged snacks",15,"biscuits"),("Chocolate wafer","Packaged snacks",20,"chocolate"),("Milk chocolate","Packaged snacks",30,"chocolate"),("Dark chocolate","Packaged snacks",40,"chocolate"),("Cup noodles - masala","Packaged snacks",50,"noodles"),("Cup noodles - spicy","Packaged snacks",55,"noodles"),
+("Frooti Mango 200ml","Cold drinks",20,"mango"),("Frooti Mango 600ml","Cold drinks",40,"mango"),("Maaza Mango 250ml","Cold drinks",25,"mango"),("Sprite 250ml","Cold drinks",25,"lemon"),("Pepsi 250ml","Cold drinks",25,"orange"),("Thums Up 250ml","Cold drinks",25,"orange"),("Orange soda","Cold drinks",30,"orange"),("Iced coffee","Cold drinks",50,"chocolate"),("Chocolate milk","Cold drinks",35,"chocolate"),("Strawberry milk","Cold drinks",35,"mango"),("Chilled water 500ml","Cold drinks",15,"lemon"),("Lemon iced tea","Cold drinks",35,"lemon"),("Mixed fruit juice","Cold drinks",35,"orange"),("Pineapple juice carton","Cold drinks",30,"pineapple"),
+("Vanilla cone","Ice creams",30,"pastry"),("Chocolate cone","Ice creams",40,"chocolate"),("Butterscotch cone","Ice creams",40,"pastry"),("Mango kulfi","Ice creams",25,"mango"),("Pista kulfi","Ice creams",30,"pastry"),("Chocolate ice cream bar","Ice creams",35,"chocolate"),("Strawberry cup","Ice creams",30,"pastry"),("Vanilla cup","Ice creams",25,"pastry"),("Cookies & cream cup","Ice creams",45,"biscuits"),
+("Veg sandwich","Fresh snacks",40,"roll"),("Cheese sandwich","Fresh snacks",45,"roll"),("Chocolate muffin","Fresh snacks",35,"pastry"),("Veg burger","Fresh snacks",50,"roll"),("Garlic bread","Fresh snacks",30,"puff")
+]
+for i,(name,category,price,art) in enumerate(EXTRA_PRODUCTS,10001):
+    sealed=category in ("Packaged snacks","Cold drinks")
+    P.append((str(i),name,category,"Veg",price,24,0,None,int(sealed),1,art,"Demo inventory • "+("Chilled pickup" if category in ("Cold drinks","Ice creams") else "Instant pickup")))
 def ph(password,salt=None):
     salt=salt or secrets.token_hex(16)
     return salt+":"+hashlib.pbkdf2_hmac("sha256",password.encode(),bytes.fromhex(salt),210000).hex()
