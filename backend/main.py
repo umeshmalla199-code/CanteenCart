@@ -59,7 +59,7 @@ CREATE INDEX IF NOT EXISTS orders_user ON orders(user_id,created_at);
 CREATE INDEX IF NOT EXISTS queue_items ON order_items(station,state,created_at);
 CREATE INDEX IF NOT EXISTS items_order ON order_items(order_id);
 """
-STATIONS=[("S01","Wok & fast food",2),("S02","Meals & biryani",2),("S03","Juice bar",1)]
+STATIONS=[("S01","Wok & fast food",2),("S02","Meals & biryani",2),("S03","Juice bar",1),("S04","Tiffins & breakfast",3)]
 # All variants are independent stock records. Prices and times are demo examples.
 P=[]
 def product(name,cat,diet,price,stock,prep,station,refund,art,desc):
@@ -96,6 +96,20 @@ CINEMA_PRODUCTS=[('Bingo Mad Angles Achari Masti', 'Packaged snacks', 20, 'chips
 for i,(name,category,price,art) in enumerate(CINEMA_PRODUCTS,11001):
     sealed=category in ("Packaged snacks","Cold drinks")
     P.append((str(i),name,category,"Veg",price,24,0,None,int(sealed),1,art,"Demo inventory • "+("Chilled pickup" if category in ("Cold drinks","Ice creams") else "Instant pickup")))
+
+
+# Made-to-order South Indian tiffins. Stable reserved IDs and editable demo prices.
+TIFFIN_PRODUCTS=[
+    ("Idli (2 pcs)",25,4,"idli","Soft steamed rice idlis with chutney and sambar"),
+    ("Bonda (3 pcs)",35,6,"bonda","Golden bondas served with chutney"),
+    ("Vada (2 pcs)",30,5,"vada","Crisp lentil vadas with chutney and sambar"),
+    ("Chapati (2 pcs)",45,7,"chapati","Soft chapatis with vegetable curry"),
+    ("Parota (2 pcs)",45,7,"parota","Flaky layered parotas with vegetable curry"),
+    ("Upma",30,5,"upma","Warm semolina upma with vegetables"),
+    ("Dosa",35,6,"dosa","Golden crispy dosa with chutney and sambar"),
+]
+for i,(name,price,prep,art,desc) in enumerate(TIFFIN_PRODUCTS,20001):
+    P.append((str(i),name,"Tiffins","Veg",price,40,prep,"S04",0,1,art,desc))
 
 def ph(password,salt=None):
     salt=salt or secrets.token_hex(16)
@@ -165,7 +179,7 @@ def demo():
 def me(u=Depends(auth)):return u
 def queues(c):
     stations={s["id"]:s for s in allrows(c,"SELECT * FROM stations")}
-    active=allrows(c,"SELECT * FROM order_items WHERE station IS NOT NULL AND state IN ('Placed','Preparing') ORDER BY created_at, token")
+    active=allrows(c,"SELECT * FROM order_items WHERE station IS NOT NULL AND state IN ('Placed','Preparing') ORDER BY CASE WHEN state='Preparing' THEN 0 ELSE 1 END, created_at, token")
     result={};counts={s:0 for s in stations};ahead_orders={s:set() for s in stations}
     # Estimate the earliest free preparation slot independently at each station.
     lanes={s:[0.0]*max(1,stations[s]["capacity"]) for s in stations}
@@ -192,9 +206,17 @@ def ensure_market_catalog():
         marker=one(c,"SELECT value FROM settings WHERE id=?",("market_v3_seed",))
         if not marker:
             for r in P:
-                if int(r[0])>=10001:
+                if 10001<=int(r[0])<20001:
                     sql(c,"INSERT INTO products(id,name,category,diet,price,stock,prep,station,refundable,active,art,description) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING",r)
             sql(c,"INSERT INTO settings(id,value) VALUES(?,?) ON CONFLICT(id) DO NOTHING",("market_v3_seed","1"))
+        # Independent migration: deployed databases may already have market_v3_seed.
+        tiffin_marker=one(c,"SELECT value FROM settings WHERE id=?",("tiffins_v1_seed",))
+        if not tiffin_marker:
+            sql(c,"INSERT INTO stations(id,name,capacity) VALUES(?,?,?) ON CONFLICT(id) DO NOTHING",("S04","Tiffins & breakfast",3))
+            for r in P:
+                if int(r[0])>=20001:
+                    sql(c,"INSERT INTO products(id,name,category,diet,price,stock,prep,station,refundable,active,art,description) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING",r)
+            sql(c,"INSERT INTO settings(id,value) VALUES(?,?) ON CONFLICT(id) DO NOTHING",("tiffins_v1_seed","1"))
     _market_catalog_ready=True
 @app.get("/api/catalog")
 def catalog():
@@ -253,6 +275,7 @@ def checkout(c,data,u,source):
     return format_order(c,one(c,"SELECT * FROM orders WHERE id=?",(oid,)))
 @app.post("/api/checkout")
 def online(data:Checkout,u=Depends(auth)):
+    ensure_market_catalog()
     if u["role"]!="student":fail(403,"Use the walk-in order screen.")
     with db(True) as c:return checkout(c,data,u,"online")
 @app.get("/api/orders")
@@ -276,6 +299,7 @@ def qr(oid:str,u=Depends(auth)):
     return StreamingResponse(buf,media_type="image/svg+xml",headers={"Cache-Control":"private, no-store"})
 @app.post("/api/admin/walkin")
 def walkin(data:Checkout,u=Depends(admin)):
+    ensure_market_catalog()
     with db(True) as c:return checkout(c,data,u,"walk-in")
 class Change(BaseModel):
     action:str;quantity:int=Field(default=1,ge=1,le=20);reason:str="";minutes:Optional[int]=Field(default=None,ge=1,le=180)
@@ -320,6 +344,7 @@ class Stock(BaseModel):
     name:str;category:str;diet:str="";price:int=Field(ge=0,le=9999);stock:int=Field(ge=0,le=99999);prep:int=Field(ge=0,le=180);station:Optional[str]=None;refundable:bool;active:bool=True;art:str="meals";description:str=""
 @app.get("/api/admin/products")
 def products(u=Depends(admin)):
+    ensure_market_catalog()
     with db() as c:return allrows(c,"SELECT * FROM products ORDER BY CAST(id AS INTEGER)")
 @app.put("/api/admin/products/{pid}")
 def product_update(pid:str,p:Stock,u=Depends(admin)):
@@ -348,6 +373,7 @@ def capacity(sid:str,data:Capacity,u=Depends(admin)):
         sql(c,"UPDATE stations SET capacity=? WHERE id=?",(data.capacity,sid));return {"ok":True}
 @app.get("/api/admin/dashboard")
 def dashboard(u=Depends(admin)):
+    ensure_market_catalog()
     # Local campus day (IST); money is simulated.
     day=int(datetime.now(timezone(timedelta(hours=5,minutes=30))).replace(hour=0,minute=0,second=0,microsecond=0).timestamp())
     week=day-6*86400
